@@ -48,7 +48,8 @@ function startServer() {
         return res.end(OAUTH_DONE_PAGE);
       }
       const file = path.normalize(path.join(ROOT, urlPath === '/' ? 'slate.html' : urlPath));
-      if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+      // Only files inside src/ (ROOT + separator, so a sibling folder like "src-old" can't slip through).
+      if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
       fs.readFile(file, (err, data) => {
         if (err) { res.writeHead(404); return res.end('Not found'); }
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -85,9 +86,26 @@ function createWindow() {
 
   // Links that open a new window go to the normal browser instead
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http') || url.startsWith('mailto:')) shell.openExternal(url);
+    if (/^https?:\/\//i.test(url) || url.startsWith('mailto:')) shell.openExternal(url);
     return { action: 'deny' };
   });
+
+  // Security: the app window only ever shows the app itself. Any other page (a link, a redirect)
+  // opens in the normal browser, so no outside page runs with the app's desktop bridge.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith(`http://127.0.0.1:${PORT}/`)) return;
+    event.preventDefault();
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  });
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault());
+}
+
+// Security: pages can only ask for notifications (reminders) and copying to the clipboard;
+// camera, microphone, location and the rest are refused without asking.
+const ALLOWED_PERMISSIONS = ['notifications', 'clipboard-sanitized-write', 'fullscreen'];
+function lockDownPermissions() {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED_PERMISSIONS.includes(permission)));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.includes(permission));
 }
 
 // ---------- Automatic updates ----------
@@ -125,7 +143,7 @@ function setUpUpdates() {
 // service's own addresses are allowed, so the page can't use this to open anything else.
 ipcMain.handle('open-sign-in', (_e, url) => {
   let host = '';
-  try { host = new URL(url).hostname; } catch (e) { return false; }
+  try { const u = new URL(url); if (u.protocol !== 'https:') return false; host = u.hostname; } catch (e) { return false; }
   if (!/(^|\.)(creativeflow\.media|google\.com|apple\.com)$/.test(host)) return false;
   shell.openExternal(url);
   return true;
@@ -143,6 +161,7 @@ if (!app.requestSingleInstanceLock()) {
     if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
   });
   app.whenReady().then(async () => {
+    lockDownPermissions();
     await startServer();
     createWindow();
     setUpUpdates();

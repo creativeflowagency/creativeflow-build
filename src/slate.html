@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- Security: no plugins (Flash/Java-style objects) and no <base> tag can change where links point. -->
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+  // Security: CreativeFlow never runs inside another site's frame. A page that hid the app in an
+  // invisible frame could trick a tap onto "Delete my account"; if that happens, show nothing.
+  if (window.top !== window.self) document.documentElement.style.display = 'none';
+</script>
 <script>
   // Errors are reported to CreativeFlow automatically (they show in HQ → Bugs), so problems get
   // fixed even when nobody presses "Report a bug". Only the error text, where in the app it
@@ -7483,7 +7491,7 @@
       // Clerk reloads the page after signing out (by default it goes to "/", which isn't
       // CreativeFlow), so send it back here and show the toast once the page is back.
       try { sessionStorage.setItem('slate.signedOutToast', '1'); } catch (e) {}
-      await clerk.signOut({ redirectUrl: window.location.href.split('#')[0] });
+      await signOutAndReload();
     } else {
       openClerkAuth('signin');
     }
@@ -13428,6 +13436,8 @@ Give concise, specific, practical feedback grounded in the material above when a
     else startOnboarding();
   });
 
+  function lastSignInEmail() { try { return localStorage.getItem('slate.lastEmail') || ''; } catch (e) { return ''; } }
+
   function afterAuthSuccess() {
     if (!state.profile.onboarded && accountLooksSetUp()) { state.profile.onboarded = true; save(); }
     if (state.profile.onboarded) {
@@ -13544,7 +13554,7 @@ Give concise, specific, practical feedback grounded in the material above when a
   }
   document.querySelectorAll('.native-sso-btn').forEach(btn => btn.addEventListener('click', () => nativeSignIn(btn.dataset.strategy)));
 
-  async function openClerkAuth(mode) {
+  async function openClerkAuth(mode, opts = {}) {
     setNativeSsoStatus(null, false);
     switchScreen('auth');
     document.getElementById('authTitle').textContent = mode === 'signup' ? 'Sign Up' : 'Sign In';
@@ -13571,7 +13581,8 @@ Give concise, specific, practical feedback grounded in the material above when a
     if (mode === 'signup') {
       clerk.mountSignUp(el, { routing: 'virtual', signInUrl: '#sign-in', fallbackRedirectUrl: returnUrl });
     } else {
-      clerk.mountSignIn(el, { routing: 'virtual', signUpUrl: '#sign-up', fallbackRedirectUrl: returnUrl });
+      clerk.mountSignIn(el, { routing: 'virtual', signUpUrl: '#sign-up', fallbackRedirectUrl: returnUrl, ...(opts.email ? { initialValues: { emailAddress: opts.email } } : {}) });
+      if (opts.message) setClerkAuthMessage(opts.message);
     }
     clerkMounted = { mode, el };
   }
@@ -13599,6 +13610,7 @@ Give concise, specific, practical feedback grounded in the material above when a
       ? (clerk.user.primaryEmailAddress ? clerk.user.primaryEmailAddress.emailAddress : clerk.user.id)
       : null;
     state.currentAccountEmail = email;
+    if (email && email.includes('@')) { try { localStorage.setItem('slate.lastEmail', email); } catch (e) {} }
     save();
     renderBurgerSignInOutLabel();
     renderAccountTopbarIcon();
@@ -13726,6 +13738,10 @@ Give concise, specific, practical feedback grounded in the material above when a
     if (clerk.user) {
       await startSync(clerk.user.id); // bring in this account's data before choosing a screen
       afterAuthSuccess();
+    } else if (!isGuest() && syncMeta.userId && currentScreenName() !== 'auth' && currentScreenName() !== 'legal') {
+      // Signed in on this device before, but the sign-in ran out: go straight to Sign in with the
+      // email filled in (their videos are still here and sync back once they're in).
+      openClerkAuth('signin', { email: lastSignInEmail(), message: 'Your videos are still here. Sign in to keep them in sync.' });
     } else if (!isGuest() && currentScreenName() !== 'splash' && currentScreenName() !== 'auth' && currentScreenName() !== 'legal') {
       switchScreen('splash'); // the sign-in expired: back to the welcome screen
     }
@@ -13755,8 +13771,7 @@ Give concise, specific, practical feedback grounded in the material above when a
         const ended = !!syncMeta.userId;
         stopSync();
         if (ended && !isGuest() && !['splash', 'auth', 'legal'].includes(currentScreenName())) {
-          switchScreen('splash');
-          showToast('Your sign-in ended. Sign in again to keep syncing.');
+          openClerkAuth('signin', { email: lastSignInEmail(), message: 'Your sign-in ended. Sign in again to keep syncing.' });
         }
       }
     });
@@ -13769,7 +13784,7 @@ Give concise, specific, practical feedback grounded in the material above when a
   });
 
   document.getElementById('splashSignUpBtn').addEventListener('click', () => openClerkAuth('signup'));
-  document.getElementById('splashSignInBtn').addEventListener('click', () => openClerkAuth('signin'));
+  document.getElementById('splashSignInBtn').addEventListener('click', () => openClerkAuth('signin', { email: lastSignInEmail() }));
 
   // ---------- Burger menu ----------
   const burgerMenu = document.getElementById('burgerMenu');
@@ -14876,7 +14891,7 @@ Give concise, specific, practical feedback grounded in the material above when a
       sessionStorage.setItem('slate.accountDeletedToast', signInRemoved ? 'full' : 'partial');
     } catch (e) {}
     if (signedIn && !signInRemoved && clerk.user) {
-      await clerk.signOut({ redirectUrl: window.location.href.split('#')[0] });
+      await signOutAndReload();
     } else {
       window.location.reload();
     }
@@ -15154,6 +15169,14 @@ Give concise, specific, practical feedback grounded in the material above when a
     clearTimeout(syncTimer);
     await Promise.race([runSync(), new Promise(r => setTimeout(r, 10000))]);
     return !hasUnsyncedChanges();
+  }
+
+  // Clerk reloads the page after signing out, but not inside the iPhone app (its page address isn't
+  // http/https, which Clerk refuses), which left the app half signed-out. Reload here when it didn't.
+  async function signOutAndReload() {
+    const here = window.location.href.split('#')[0];
+    try { await clerk.signOut({ redirectUrl: here }); } catch (e) { console.error('CreativeFlow: sign-out', e); }
+    setTimeout(() => window.location.replace(here), 400);
   }
 
   function clearDeviceDataAfterSignOut() {
