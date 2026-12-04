@@ -5132,7 +5132,7 @@
   html.cf-v3 #screen-calendar .calendar-empty-note { display: none; }
 
   /* ---------- Sub-page headers (back arrow + title) ---------- */
-  html.cf-v3 :is(#screen-ideabank, #screen-project) > .back-row { padding: 14px 20px 10px; gap: 14px; align-items: center; }
+  html.cf-v3 :is(#screen-ideabank, #screen-project) > .back-row { padding: calc(14px + var(--safe-top)) 20px 10px; gap: 14px; align-items: center; }
   html.cf-v3 :is(#screen-ideabank, #screen-project) > .back-row .back-btn { width: 40px; height: 40px; flex: none; }
   html.cf-v3 :is(#screen-ideabank, #screen-project) > .back-row .project-title { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: -0.02em; }
   html.cf-v3 :is(#screen-ideabank, #screen-project) > .back-row .project-sub { font-size: 12.5px; color: var(--v3-muted); margin-top: 2px; }
@@ -5573,6 +5573,15 @@
   html.cf-v3 .obf-foot { padding: 12px 20px max(var(--safe-bottom), 34px); }
   html.cf-v3 #obfContinue { height: 54px; padding: 0; border: 0; border-radius: 999px; background: #7C5CFF; color: #FFFFFF; box-shadow: none !important; transform: none; font: 700 16px var(--font-body); }
   html.cf-v3 #obfContinue:disabled { opacity: 0.4; }
+
+  /* iPhone: a blurred strip always sits behind the clock and battery, so content scrolls under it
+     instead of colliding with it. Not on the welcome/sign-in art or the script editor. */
+  html.ios-app.cf-v3 body:not(:has(:is(#screen-splash, #screen-auth, #screen-write).active))::after {
+    content: ''; position: fixed; top: 0; left: 0; right: 0; height: calc(var(--safe-top, env(safe-area-inset-top)) + 34px);
+    background: linear-gradient(to bottom, rgba(13, 13, 15, 0.7) 0%, rgba(13, 13, 15, 0.45) 55%, rgba(13, 13, 15, 0) 100%);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%);
+    z-index: 2147482000; pointer-events: none; }
   /* ==V3 LOOK END== */
 </style>
 </head>
