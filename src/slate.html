@@ -3316,6 +3316,14 @@
   html.ios-app .sheet-backdrop { align-items: flex-end; padding-bottom: calc(12px + var(--safe-bottom, 0px)); }
   html.ios-app.kb-open .sheet-backdrop { padding-top: calc(8px + var(--safe-top, 0px)); padding-bottom: 8px; }
   html.ios-app .sheet-backdrop .sheet { max-height: 100%; }
+  /* Pop-ups sit above the bottom bar, so it never covers their buttons (Delete account, Finish task). */
+  .sheet-backdrop { z-index: 42; }
+  /* iPhone: the bottom bar hides while the keyboard is open, instead of floating up over the page. */
+  html.ios-app.kb-open body.has-tab-bar .tab-bar { display: none !important; }
+  /* iPhone: chat-style screens (project ideas, Adonis) shrink to the part above the keyboard, so the
+     header and list stay in view instead of the whole screen sliding up and leaving only the text box. */
+  html.ios-app.kb-open :is(#screen-ai.active, #screen-project.active:has(#panel-ai.active), #screen-project.active:has(#panel-ideas.active)) {
+    top: var(--vv-top, 0px) !important; bottom: auto !important; height: var(--vv-h, 100%) !important; }
   /* A solid strip behind the clock and battery, so pages that scroll up (for example when the
      keyboard opens) don't slide underneath them. */
   html.ios-app body.page-scrolled::after { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top, env(safe-area-inset-top));
@@ -4795,8 +4803,11 @@
     html.cf-v2.cf-glass #screen-write.mobile-view .write-back { width: 42px; height: 42px; }
     html.cf-v2.cf-glass #screen-write.mobile-view .print-layout-btn, html.cf-v2.cf-glass #screen-write.mobile-view .write-share-btn { color: #444746; background: transparent; }
     html.cf-v2.cf-glass #screen-write.mobile-view .doc-canvas { background: #FFFFFF; padding: 0; }
-    html.cf-v2.cf-glass #screen-write.mobile-view .doc-page { padding: 18px 20px calc(130px + var(--safe-bottom)); font-size: 16px; line-height: 1.6; background: #FFFFFF; filter: none; }
-    html.cf-v2.cf-glass #screen-write.mobile-view .doc-page:empty::before, html.cf-v2.cf-glass #screen-write.mobile-view .doc-page.is-empty::before { top: 18px; left: 20px; }
+    html.cf-v2.cf-glass #screen-write.mobile-view .doc-page { padding: 18px 25px calc(130px + var(--safe-bottom)); font-size: 16px; line-height: 1.4; color: #000000; background: #FFFFFF; filter: none; }
+    /* Writing reads like Google Docs on a phone: no gap between paragraphs, and an empty line is a full line. */
+    html.cf-v2.cf-glass #screen-write.mobile-view .doc-page p { margin: 0; }
+    html.cf-v2.cf-glass #screen-write.mobile-view .doc-page p:has(> br:only-child) { line-height: inherit; }
+    html.cf-v2.cf-glass #screen-write.mobile-view .doc-page:empty::before, html.cf-v2.cf-glass #screen-write.mobile-view .doc-page.is-empty::before { top: 18px; left: 25px; }
     html.cf-v2.cf-glass #screen-write.mobile-view .write-fab { background: #C2E7FF; color: #001D35; border-radius: 16px; width: 56px; height: 56px; bottom: calc(66px + var(--safe-bottom)); box-shadow: 0 2px 6px rgba(60, 64, 67, 0.3), 0 1px 2px rgba(60, 64, 67, 0.3); }
     html.cf-v2.cf-glass #screen-write.mobile-view .write-bottom { background: #FFFFFF; border-top: 1px solid #E3E3E3; border-radius: 0; color: #444746; font: 400 13px Arial, Helvetica, sans-serif; padding: 12px 16px calc(12px + var(--safe-bottom)); }
     html.cf-v2.cf-glass #screen-write.mobile-view .write-bottom-saved { color: #5F6368; font-weight: 400; }
@@ -5577,7 +5588,7 @@
   /* iPhone: a blurred strip always sits behind the clock and battery, so content scrolls under it
      instead of colliding with it. Not on the welcome/sign-in art or the script editor. */
   html.ios-app.cf-v3 body:not(:has(:is(#screen-splash, #screen-auth, #screen-write).active))::after {
-    content: ''; position: fixed; top: 0; left: 0; right: 0; height: calc(var(--safe-top, env(safe-area-inset-top)) + 34px);
+    content: ''; position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; height: calc(var(--safe-top, env(safe-area-inset-top)) + 34px);
     background: linear-gradient(to bottom, rgba(13, 13, 15, 0.7) 0%, rgba(13, 13, 15, 0.45) 55%, rgba(13, 13, 15, 0) 100%);
     -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
     -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%);
@@ -6628,9 +6639,9 @@
 <div class="sheet-backdrop" id="deleteAccountBackdrop">
   <div class="sheet">
     <h3>Delete your account and data?</h3>
-    <p class="delete-warning">This permanently deletes your projects, ideas, scripts, calendar, tasks, Adonis chats and profile from all your devices and from CreativeFlow's servers, and removes your sign-in account. It can't be undone.</p>
+    <p class="delete-warning">This permanently deletes your projects, ideas, scripts, calendar, tasks<span class="ai-only">, Adonis chats</span> and profile from all your devices and from CreativeFlow's servers, and removes your sign-in account. It can't be undone.</p>
     <p class="delete-warning">Want a copy first? Use <strong>Export backup file</strong> in Account.</p>
-    <p class="delete-warning">This <strong>doesn't cancel your membership</strong> — cancel it in your <a href="https://app.gumroad.com/library" target="_blank" rel="noopener">Gumroad library</a>.</p>
+    <p class="delete-warning ai-only">This <strong>doesn't cancel your membership</strong> — cancel it in your <a href="https://app.gumroad.com/library" target="_blank" rel="noopener">Gumroad library</a>.</p>
     <label class="onboard-field-label" for="deleteConfirmInput">Type DELETE to confirm</label>
     <input type="text" class="onboard-input" id="deleteConfirmInput" autocomplete="off" spellcheck="false">
     <p class="license-status error" id="deleteStatus" hidden></p>
