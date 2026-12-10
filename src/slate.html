@@ -87,6 +87,22 @@
       fitVisible();
       vv.addEventListener('resize', fitVisible);
       vv.addEventListener('scroll', fitVisible);
+      // Chat-style screens (project ideas, Adonis) are fixed boxes that fit above the keyboard.
+      // When a text box gets focus, iPhone scrolls the box itself to show it, which pushed the
+      // header and list out of view and left a blank screen. Keep them scrolled to the top while
+      // the keyboard slides in.
+      const CHAT_SCREENS = '#screen-ai.active, #screen-project.active:has(#panel-ai.active), #screen-project.active:has(#panel-ideas.active)';
+      const keepChatInView = () => {
+        let n = 0;
+        const tick = () => {
+          const el = document.querySelector(CHAT_SCREENS);
+          if (el && el.scrollTop) el.scrollTop = 0;
+          if (++n < 40) requestAnimationFrame(tick);
+        };
+        tick();
+      };
+      document.addEventListener('focusin', (e) => { if (e.target.closest && e.target.closest(CHAT_SCREENS)) keepChatInView(); });
+      vv.addEventListener('resize', () => { if (document.querySelector(CHAT_SCREENS)) keepChatInView(); });
     }
     const markScrolled = () => { if (document.body) document.body.classList.toggle('page-scrolled', window.scrollY > 2 || (vv && vv.offsetTop > 2)); };
     window.addEventListener('scroll', markScrolled, { passive: true });
@@ -4655,6 +4671,9 @@
   html.ios-app :is(#screen-onboarding, #screen-planner).active { position: fixed; left: 0; right: 0; bottom: auto; top: var(--vv-top, 0px); height: var(--vv-h, 100%); z-index: 60; }
   html.ios-app.kb-open :is(#screen-onboarding, #screen-planner).active { padding-top: calc(8px + var(--safe-top, 0px)); padding-bottom: 8px; }
   html.ios-app :is(#screen-onboarding, #screen-planner) .ob-card { max-height: 100%; }
+  /* The iPhone keyboard is see-through: paint solid background below these screens so the
+     page behind them doesn't show through the keyboard while typing. */
+  html.ios-app.kb-open :is(#screen-onboarding, #screen-planner).active { box-shadow: 0 100vh 0 0 var(--v3-bg, #0E0F13); }
   /* Your plan (license) page: no box around it. */
   html.cf-v2 #screen-license .license-card, html.cf-v2.cf-glass #screen-license .license-card { border: none; background: none; box-shadow: none; }
   /* Same top bar as the other pages: back arrow with the title beside it. */
