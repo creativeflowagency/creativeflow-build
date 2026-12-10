@@ -9011,9 +9011,9 @@
     backdrop.hidden = false;
     document.getElementById('lbpClose').addEventListener('click', closeLbProfile);
     const rep = document.getElementById('lbpReport');
-    if (rep) rep.addEventListener('click', () => openReportProfile(row));
+    if (rep) rep.addEventListener('click', () => { closeLbProfile(); openReportProfile(row); });
     const blk = document.getElementById('lbpBlock');
-    if (blk) blk.addEventListener('click', () => confirmBlockProfile(row));
+    if (blk) blk.addEventListener('click', () => { closeLbProfile(); confirmBlockProfile(row); });
     requestAnimationFrame(() => requestAnimationFrame(() => { document.getElementById('lbpBar').style.width = pct + '%'; }));
     document.getElementById('lbpClose').focus();
   }
