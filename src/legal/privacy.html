@@ -23,18 +23,18 @@
 <tbody>
 <tr><td>Account</td><td>Email address, name and profile photo you sign in with</td><td>To create your account, sign you in and keep it secure</td></tr>
 <tr><td>Your content</td><td>Projects, video ideas, scripts, thumbnails you add, calendar plans, daily tasks, XP, and your answers to the setup questions (such as your platforms, content type and goals)</td><td>To provide the app and keep your work in step across your devices</td></tr>
-<tr><td>Adonis (AI assistant)</td><td>The messages and images you send to Adonis, plus the project and profile details the app includes so Adonis can give relevant answers</td><td>To generate Adonis's replies</td></tr>
-<tr><td>Membership</td><td>Your license key and whether your membership is active, refunded or cancelled</td><td>To check you have an active membership</td></tr>
+<tr class="ai-only"><td>Adonis (AI assistant)</td><td>The messages and images you send to Adonis, plus the project and profile details the app includes so Adonis can give relevant answers</td><td>To generate Adonis's replies</td></tr>
+<tr class="paid-only"><td>Membership</td><td>Your license key and whether your membership is active, refunded or cancelled</td><td>To check you have an active membership</td></tr>
 <tr><td>YouTube channels (Analytics, Competitors)</td><td>The YouTube channel links you enter, and the public stats we fetch for them from YouTube (subscribers, views, recent videos)</td><td>To show your channel's stats, and channels you choose to track</td></tr>
 <tr><td>Bug reports you send</td><td>What you write, an optional screenshot, the app version, your device type, the screen you were on, and your account email</td><td>To investigate and fix problems</td></tr>
-<tr><td>Technical information</td><td>IP address, request times and similar server logs; a daily count of Adonis messages per membership</td><td>To run and protect the service, prevent abuse and enforce fair-use limits</td></tr>
+<tr><td>Technical information</td><td>IP address, request times and similar server logs<span class="ai-only">; a daily count of Adonis messages per membership</span></td><td>To run and protect the service, prevent abuse and enforce fair-use limits</td></tr>
 </tbody>
 </table>
-<p>We do <strong>not</strong> sell your personal data, show ads, or use advertising or analytics trackers. We never see your payment card details — payments are handled by Gumroad.</p>
+<p>We do <strong>not</strong> sell your personal data, show ads, or use advertising or analytics trackers.<span class="paid-only"> We never see your payment card details — payments are handled by Gumroad.</span></p>
 
 <h2>3. Legal bases (GDPR)</h2>
 <ul>
-<li><strong>Contract</strong> — to provide the app and membership you signed up for (account, your content, sync, Adonis, membership checks).</li>
+<li><strong>Contract</strong> — to provide the app<span class="paid-only"> and membership</span> you signed up for (account, your content, sync<span class="ai-only">, Adonis</span><span class="paid-only">, membership checks</span>).</li>
 <li><strong>Legitimate interests</strong> — to keep the service secure, prevent abuse, and fix bugs you report.</li>
 <li><strong>Legal obligations</strong> — for example, keeping records required by law.</li>
 </ul>
@@ -44,8 +44,8 @@
 <ul>
 <li><strong>Clerk</strong> — sign-in and account management.</li>
 <li><strong>Netlify</strong> — hosting our servers and storing your synced content and bug reports.</li>
-<li><strong>Anthropic</strong> — the AI model behind Adonis. Messages you send to Adonis are passed to Anthropic to generate a reply.</li>
-<li><strong>Gumroad</strong> — selling memberships, handling payments and issuing license keys. Gumroad's own privacy policy applies to your purchase.</li>
+<li class="ai-only"><strong>Anthropic</strong> — the AI model behind Adonis. Messages you send to Adonis are passed to Anthropic to generate a reply.</li>
+<li class="paid-only"><strong>Gumroad</strong> — selling memberships, handling payments and issuing license keys. Gumroad's own privacy policy applies to your purchase.</li>
 <li><strong>Discord</strong> — bug reports are delivered to a private CreativeFlow channel on Discord so we can read them.</li>
 <li><strong>Google (YouTube API Services)</strong> — when you use Analytics or Competitors, the channel links you enter are sent to YouTube to look up public channel stats. See section 11.</li>
 </ul>
@@ -58,10 +58,10 @@
 <ul>
 <li><strong>Account and synced content</strong> — for as long as you have an account. When you delete your account in the app, your synced content is deleted from our servers straight away and your sign-in account is removed.</li>
 <li><strong>Data on your device</strong> — the app also keeps a copy on your device so it works offline. Signing out or deleting your account removes it.</li>
-<li><strong>Adonis</strong> — our server doesn't keep your conversations; the chat history lives in your account. Anthropic keeps messages sent through its service only for a limited period under its own policies.</li>
+<li class="ai-only"><strong>Adonis</strong> — our server doesn't keep your conversations; the chat history lives in your account. Anthropic keeps messages sent through its service only for a limited period under its own policies.</li>
 <li><strong>Bug reports</strong> — up to 12 months, then deleted.</li>
 <li><strong>Server logs and usage counters</strong> — kept briefly (usually days to weeks) for security and fair use.</li>
-<li><strong>Purchase records</strong> — kept by Gumroad, and by us where accounting law requires.</li>
+<li class="paid-only"><strong>Purchase records</strong> — kept by Gumroad, and by us where accounting law requires.</li>
 </ul>
 
 <h2>7. Your rights</h2>
@@ -77,7 +77,7 @@
 <p>CreativeFlow is for people aged <strong>16 and over</strong>. We don't knowingly collect data from anyone younger. If you believe a child under 16 has an account, contact us and we'll delete it.</p>
 
 <h2>9. Security</h2>
-<p>Data is sent over encrypted connections, your content is stored per account, and access to our systems is restricted. No system is perfectly secure, so please use a strong password and keep your license key to yourself.</p>
+<p>Data is sent over encrypted connections, your content is stored per account, and access to our systems is restricted. No system is perfectly secure, so please use a strong password<span class="paid-only"> and keep your license key to yourself</span>.</p>
 
 <h2>10. Changes to this policy</h2>
 <p>If we make important changes, we'll tell you in the app (on the Updates &amp; help page) before they take effect. The date at the top shows when it was last updated.</p>

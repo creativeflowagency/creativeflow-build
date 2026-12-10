@@ -31,3 +31,6 @@ td { color: var(--muted); }
   td { border: none; padding: 2px 0; }
   td:first-child { color: var(--text); font-weight: 700; }
 }
+
+/* Wording only for the iPhone app (the app shows it; the website hides it). */
+.ios-only, .ios-inline { display: none; }
