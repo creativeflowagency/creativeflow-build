@@ -5615,9 +5615,30 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 100%);
     z-index: 2147482000; pointer-events: none; }
   /* ==V3 LOOK END== */
+
+  /* Opening animation (iPhone app): picks up from the launch screen (same dark background, logo the
+     same size and place), lets the logo breathe once with a purple glow, then fades away as the app
+     appears. Removed from the page when done; skipped with Reduce Motion. */
+  html.ios-app #actionsRemindRow { display: flex !important; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; }
+  html.ios-app #actionsRemindRow[hidden] { display: none !important; }
+  #actionsRemindRow .feature-toggle-text { flex: 1; min-width: 0; }
+  #actionsRemindRow .feature-switch { flex: none; }
+  #cfIntro { display: none; }
+  html.ios-app #cfIntro { display: flex; position: fixed; inset: 0; z-index: 2147483000; align-items: center; justify-content: center;
+    background: #0A0712; pointer-events: none; animation: cfIntroOut 0.45s ease 1.05s forwards; }
+  #cfIntro img { width: 185px; height: 185px; border-radius: 42px; animation: cfIntroLogo 1.5s cubic-bezier(.3,.7,.2,1) both; }
+  #cfIntro::before { content: ''; position: absolute; width: 260px; height: 260px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(131, 88, 255, 0.55), rgba(131, 88, 255, 0) 70%); opacity: 0; animation: cfIntroGlow 1.5s ease both; }
+  @keyframes cfIntroLogo { 0% { transform: scale(1); } 35% { transform: scale(1.06); } 60% { transform: scale(1); } 100% { transform: scale(1.35); opacity: 0; } }
+  @keyframes cfIntroGlow { 0% { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.6); } }
+  @keyframes cfIntroOut { to { opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { html.ios-app #cfIntro { animation-duration: 0.2s; animation-delay: 0.3s; } #cfIntro img, #cfIntro::before { animation: none; } }
 </style>
 </head>
 <body>
+<div id="cfIntro" aria-hidden="true"><img src="icons/icon-512.png" alt="" draggable="false"></div>
+<script>(function(){var el=document.getElementById('cfIntro');if(!el)return;function done(){if(el.parentNode)el.parentNode.removeChild(el);}
+el.addEventListener('animationend',function(e){if(e.target===el)done();});setTimeout(done,2500);})();</script>
 <div id="app">
 
   <!-- SPLASH -->
@@ -6751,7 +6772,7 @@
   <div class="sheet">
     <div class="sheet-handle"></div>
     <h3>New project</h3>
-    <input type="text" id="newProjName" placeholder="Video title or working name" aria-label="Project name" maxlength="60">
+    <input type="text" id="newProjName" placeholder="Video title or working name" aria-label="Project name" maxlength="60" enterkeyhint="done">
     <div class="format-toggle" id="newProjFormat" role="radiogroup" aria-label="Video format">
       <button type="button" class="format-option" data-format="long" role="radio">Long-form</button>
       <button type="button" class="format-option" data-format="short" role="radio">Short-form</button>
@@ -6887,6 +6908,13 @@
     <button type="button" class="sheet-btn ios-only" id="actionsAddReminderBtn">Add to Reminders</button>
     <div class="sheet-section-label">Scheduled upload date</div>
     <input type="date" class="onboard-input" id="actionsScheduledDate" aria-label="Scheduled upload date">
+    <div class="feature-toggle-row ios-only" id="actionsRemindRow" hidden>
+      <div class="feature-toggle-text">
+        <div class="feature-toggle-name">Want reminders for this video?</div>
+        <div class="feature-toggle-desc" id="actionsRemindDesc">We'll nudge you before the upload date.</div>
+      </div>
+      <button type="button" class="feature-switch" id="actionsRemindSwitch" aria-label="Reminders for this video"></button>
+    </div>
     <div class="sheet-section-label">Playlists</div>
     <div class="actions-pl-summary" id="actionsPlaylistList"></div>
     <button type="button" class="sheet-btn" id="actionsSaveToPlBtn">Add to playlist</button>
@@ -8233,6 +8261,7 @@
     document.getElementById('actionsPublishBtn').textContent = p.published ? 'Move back to Active' : 'Mark as Published';
     document.getElementById('actionsAddReminderBtn').textContent = p.appleReminderId ? 'Update in Reminders' : 'Add to Reminders';
     document.getElementById('actionsScheduledDate').value = p.scheduledDate || '';
+    renderRemindToggle(p);
 
     const container = document.getElementById('actionsPlaylistList');
     const inLists = state.playlists.filter(pl => p.playlists.includes(pl.id));
@@ -8342,6 +8371,50 @@
     if (!p) return;
     p.scheduledDate = e.target.value;
     save();
+    renderRemindToggle(p);
+  });
+  // "Want reminders for this video?" (iPhone app): per video, on by default while reminders are on.
+  function videoRemindersOn(p) {
+    return p.remind !== false && normalizeReminders(state.profile.reminders).on;
+  }
+  function renderRemindToggle(p) {
+    const row = document.getElementById('actionsRemindRow');
+    if (!row) return;
+    row.hidden = !p || !p.scheduledDate || p.published;
+    if (row.hidden) return;
+    const on = videoRemindersOn(p);
+    const sw = document.getElementById('actionsRemindSwitch');
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-pressed', String(on));
+    const r = normalizeReminders(state.profile.reminders);
+    const days = r.offsets.slice().sort((a, b) => b - a).map(o => o === 0 ? 'on the day' : o === 1 ? '1 day before' : o + ' days before');
+    document.getElementById('actionsRemindDesc').textContent = on
+      ? 'Reminders ' + days.join(', ') + ', at ' + r.time + '.'
+      : "We'll nudge you before the upload date.";
+  }
+  document.getElementById('actionsRemindSwitch').addEventListener('click', async () => {
+    const p = findProject(actionsProjectId);
+    if (!p) return;
+    if (videoRemindersOn(p)) { p.remind = false; save(); renderRemindToggle(p); return; }
+    p.remind = true;
+    const api = notificationsApi();
+    if (api) {
+      try {
+        let perm = await api.checkPermissions();
+        if (perm && /^prompt/.test(perm.display)) perm = await api.requestPermissions();
+        if (!perm || perm.display !== 'granted') {
+          p.remind = false; save(); renderRemindToggle(p);
+          showToast('Notifications are off for CreativeFlow. Turn them on in iPhone Settings → CreativeFlow → Notifications.');
+          return;
+        }
+      } catch (e) { console.error('CreativeFlow: notification permission failed', e); }
+    }
+    if (!normalizeReminders(state.profile.reminders).on) {
+      state.profile.reminders = normalizeReminders({ ...(state.profile.reminders || {}), on: true });
+    }
+    save();
+    renderRemindToggle(p);
+    showToast("Reminders are on for this video.");
   });
   document.getElementById('actionsDeleteBtn').addEventListener('click', () => {
     if (!actionsProjectId) return;
@@ -9456,6 +9529,10 @@
   document.getElementById('sheetCancel').addEventListener('click', closeSheet);
   sheetBackdrop.addEventListener('click', (e) => { if (e.target === sheetBackdrop) closeSheet(); });
 
+  // Return on the keyboard creates the project, like tapping Create.
+  newProjName.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!sheetCreate.disabled) sheetCreate.click(); }
+  });
   sheetCreate.addEventListener('click', () => {
     const name = newProjName.value.trim();
     if (!name) return;
@@ -10223,16 +10300,11 @@
     clearTimeout(reminderTimer);
     reminderTimer = setTimeout(scheduleReminders, 1500);
   }
+  // The notification: "Time to work on your video!", then the video's name and when it's due.
   function reminderText(p, daysLeft) {
     const name = (p.title && p.title.trim()) || p.name;
-    const words = scriptPlainText(p.script).split(/\s+/).filter(Boolean).length;
-    const next = !words ? 'Start the script.'
-      : words < (p.format === 'short' ? 25 : 60) ? 'Finish the script.'
-      : p.format !== 'short' && !p.thumbnail ? 'The thumbnail is still to do.'
-      : !(p.title || '').trim() ? 'Pick a title.'
-      : 'Almost there. Give it a last look.';
-    const when = daysLeft === 0 ? 'Upload day!' : daysLeft === 1 ? 'Due tomorrow.' : daysLeft === 7 ? 'Due in a week.' : 'Due in ' + daysLeft + ' days.';
-    return { title: name, body: when + ' ' + next };
+    const when = daysLeft === 0 ? 'Upload day' : daysLeft === 1 ? 'Due tomorrow' : daysLeft === 7 ? 'Due in a week' : 'Due in ' + daysLeft + ' days';
+    return { title: 'Time to work on your video!', body: name + ' · ' + when };
   }
   function reminderId(projectId, offset) {
     let n = 0;
@@ -10255,7 +10327,7 @@
       const now = Date.now();
       const list = [];
       state.projects.forEach(p => {
-        if (p.published || !/^\d{4}-\d{2}-\d{2}$/.test(p.scheduledDate || '')) return;
+        if (p.published || p.remind === false || !/^\d{4}-\d{2}-\d{2}$/.test(p.scheduledDate || '')) return;
         const [y, mo, d] = p.scheduledDate.split('-').map(Number);
         r.offsets.forEach(off => {
           const at = new Date(y, mo - 1, d - off, hh, mm, 0, 0);
