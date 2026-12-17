@@ -19,7 +19,8 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-15
+    # macos-15-intel: GitHub's Apple-silicon Macs were too busy to start builds (Dec 2026).
+    runs-on: macos-15-intel
     timeout-minutes: 40
     env:
       BUNDLE_ID: com.creativeminds.creativeflow
