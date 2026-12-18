@@ -5623,6 +5623,41 @@
   html.ios-app #actionsRemindRow[hidden] { display: none !important; }
   #actionsRemindRow .feature-toggle-text { flex: 1; min-width: 0; }
   #actionsRemindRow .feature-switch { flex: none; }
+
+  /* ---------- Teleprompter ---------- */
+  .write-prompter-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; margin-right: 8px; border-radius: 10px; cursor: pointer;
+    background: rgba(88, 101, 242, 0.14); border: 1px solid rgba(88, 101, 242, 0.35); color: inherit; font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; }
+  @media (max-width: 640px) { .write-prompter-label { display: none; } .write-prompter-btn { padding: 0 9px; } }
+  .script-foot-btns { display: inline-flex; gap: 8px; align-items: center; }
+  .script-prompter-btn { height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px;
+    background: transparent; color: inherit; border: 1px solid rgba(255, 255, 255, 0.22); }
+  .prompter { position: fixed; inset: 0; z-index: 2147482500; background: #000; color: #fff; display: flex; flex-direction: column; }
+  .prompter[hidden] { display: none; }
+  .prompter-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + var(--safe-top, 0px)) 14px 22px; z-index: 3;
+    background: linear-gradient(#000 55%, rgba(0, 0, 0, 0)); }
+  .prompter-title { flex: 1; text-align: center; font: 600 15px 'Helvetica Neue', Helvetica, Arial, sans-serif; color: rgba(255, 255, 255, 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prompter-icon { width: 42px; height: 42px; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.1); color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+  .prompter-icon[aria-pressed="true"] { background: #fff; color: #000; }
+  .prompter-scroll { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; position: relative; }
+  .prompter-scroll::-webkit-scrollbar { display: none; }
+  .prompter-text { max-width: 900px; margin: 0 auto; padding: 32vh 26px 70vh; font: 700 36px/1.4 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: -0.01em; }
+  .prompter-text p { margin: 0 0 0.9em; }
+  .prompter.mirror .prompter-text { transform: scaleX(-1); }
+  .prompter-line { position: absolute; left: 0; right: 0; top: calc(32vh + 0.7em); height: 2px; pointer-events: none; z-index: 2; font-size: var(--prompter-size, 36px);
+    background: linear-gradient(90deg, rgba(131, 88, 255, 0) 0%, rgba(131, 88, 255, 0.35) 12%, rgba(131, 88, 255, 0.35) 88%, rgba(131, 88, 255, 0) 100%); }
+  .prompter-line::before, .prompter-line::after { content: ''; position: absolute; top: -9px; border: 10px solid transparent; }
+  .prompter-line::before { left: 4px; border-left-color: #8358FF; }
+  .prompter-line::after { right: 4px; border-right-color: #8358FF; }
+  .prompter-count { position: absolute; inset: 0; display: grid; place-items: center; font: 800 160px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; background: rgba(0, 0, 0, 0.55); z-index: 4; pointer-events: none; }
+  .prompter-count[hidden] { display: none; }
+  .prompter-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 26px 16px calc(14px + var(--safe-bottom, 0px));
+    background: linear-gradient(rgba(0, 0, 0, 0), #000 40%); z-index: 3; }
+  .prompter-group { display: flex; align-items: center; gap: 6px; }
+  .prompter-step { width: 44px; height: 44px; border-radius: 12px; border: none; background: rgba(255, 255, 255, 0.12); color: #fff; font: 700 17px 'Helvetica Neue', Helvetica, Arial, sans-serif; cursor: pointer; }
+  .prompter-val { display: flex; flex-direction: column; align-items: center; min-width: 38px; line-height: 1.1; }
+  .prompter-val b { font: 700 17px 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+  .prompter-val small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.55); }
+  .prompter-play { width: 66px; height: 66px; border-radius: 50%; border: none; background: #8358FF; color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; box-shadow: 0 8px 30px rgba(131, 88, 255, 0.45); }
   #cfIntro { display: none; }
   html.ios-app #cfIntro { display: flex; position: fixed; inset: 0; z-index: 2147483000; align-items: center; justify-content: center;
     background: #0A0712; pointer-events: none; animation: cfIntroOut 0.45s ease 1.05s forwards; }
@@ -5636,6 +5671,21 @@
 </style>
 </head>
 <body>
+<div class="prompter" id="prompter" hidden role="dialog" aria-label="Teleprompter">
+  <div class="prompter-top">
+    <button type="button" class="prompter-icon" id="prompterClose" aria-label="Close teleprompter"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="prompter-title" id="prompterTitle">Teleprompter</div>
+    <button type="button" class="prompter-icon" id="prompterMirror" aria-label="Mirror text" aria-pressed="false" title="Mirror (for a prompter glass)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7 3 12l5 5V7z"/><path d="M16 7l5 5-5 5V7z"/></svg></button>
+  </div>
+  <div class="prompter-scroll" id="prompterScroll"><div class="prompter-text" id="prompterText"></div></div>
+  <div class="prompter-line" aria-hidden="true"></div>
+  <div class="prompter-count" id="prompterCount" hidden></div>
+  <div class="prompter-bar">
+    <div class="prompter-group"><button type="button" class="prompter-step" id="prompterSlower" aria-label="Slower">&minus;</button><span class="prompter-val"><b id="prompterSpeed">4</b><small>speed</small></span><button type="button" class="prompter-step" id="prompterFaster" aria-label="Faster">+</button></div>
+    <button type="button" class="prompter-play" id="prompterPlay" aria-label="Start"><svg id="prompterPlayIcon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+    <div class="prompter-group"><button type="button" class="prompter-step" id="prompterSmaller" aria-label="Smaller text">A&minus;</button><span class="prompter-val"><b id="prompterSize">36</b><small>size</small></span><button type="button" class="prompter-step" id="prompterBigger" aria-label="Bigger text">A+</button></div>
+  </div>
+</div>
 <div id="cfIntro" aria-hidden="true"><img src="icons/icon-512.png" alt="" draggable="false"></div>
 <script>(function(){var el=document.getElementById('cfIntro');if(!el)return;function done(){if(el.parentNode)el.parentNode.removeChild(el);}
 el.addEventListener('animationend',function(e){if(e.target===el)done();});setTimeout(done,2500);})();</script>
@@ -5975,7 +6025,7 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
               <span id="wordCount">0 words</span>
               <span id="timeEstimate">~0:00 spoken</span>
             </div>
-            <button type="button" class="script-open-btn" id="scriptOpenBtn">Open script</button>
+            <span class="script-foot-btns"><button type="button" class="script-prompter-btn" id="scriptPrompterBtn" hidden>Teleprompter</button><button type="button" class="script-open-btn" id="scriptOpenBtn">Open script</button></span>
           </div>
         </div>
         <div class="proj-scores ai-only" id="projScores" hidden></div>
@@ -6037,6 +6087,7 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
         <div class="write-pills" id="writeMeta"></div>
         <span class="write-saved" id="writeSaved" aria-live="polite">Saved</span>
       </div>
+      <button type="button" class="write-prompter-btn" id="writePrompterBtn" aria-label="Teleprompter" title="Teleprompter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9h10M7 13h6"/><path d="M9 21h6M12 17v4"/></svg><span class="write-prompter-label">Teleprompter</span></button>
       <button type="button" class="write-share-btn" id="writeShareBtn" aria-label="Share and export" aria-haspopup="menu" aria-expanded="false" aria-controls="writeShareMenu">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
           <span class="write-share-label">Share &amp; export</span>
@@ -9736,7 +9787,9 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
     scriptBoxFull.classList.toggle('is-empty', !plain && !scriptBoxFull.querySelector('li, img'));
   }
 
+  let writerProjectId = null;
   function openScriptWriter(p) {
+    writerProjectId = p.id;
     document.getElementById('writeProjTitle').textContent = scriptDisplayName(p);
     document.getElementById('writeEyebrow').textContent = `Script · ${p.format === 'short' ? 'Short-form' : 'Long-form'}`;
     setWriteSaved(true);
@@ -9828,6 +9881,104 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
   window.addEventListener('resize', () => {
     if (document.getElementById('screen-write').classList.contains('active')) { applyScriptView(); paginateScript(); }
   });
+
+
+  // ---------- Teleprompter ----------
+  // Full screen: the script scrolls up past a reading line at the speed you pick. Tap the text or
+  // the play button to start or pause (a 3-2-1 countdown first), drag to move back or forward,
+  // and mirror it for a prompter glass. Speed and text size are remembered on this device.
+  const prompter = document.getElementById('prompter');
+  const prompterScroll = document.getElementById('prompterScroll');
+  const prompterText = document.getElementById('prompterText');
+  let prompterPrefs = { speed: 4, size: window.innerWidth < 700 ? 36 : 52, mirror: false };
+  try { Object.assign(prompterPrefs, JSON.parse(localStorage.getItem('slate.prompter') || '{}')); } catch (e) {}
+  let prompterPlaying = false, prompterRaf = null, prompterLast = 0, prompterCarry = 0, prompterCountTimer = null, prompterWake = null;
+  function savePrompterPrefs() { try { localStorage.setItem('slate.prompter', JSON.stringify(prompterPrefs)); } catch (e) {} }
+  function scriptParagraphs(html) {
+    const d = document.createElement('div');
+    d.innerHTML = scriptHtmlFromLegacy(html || '');
+    d.querySelectorAll('[data-pb]').forEach(el => el.removeAttribute('data-pb'));
+    const blocks = [...d.querySelectorAll('p, h1, h2, h3, h4, li, div')].filter(el => !el.querySelector('p, h1, h2, h3, h4, li, div'));
+    const list = (blocks.length ? blocks : [d]).map(el => (el.textContent || '').replace(/\u200b/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    return list;
+  }
+  function renderPrompterPrefs() {
+    prompterText.style.fontSize = prompterPrefs.size + 'px';
+    prompter.style.setProperty('--prompter-size', prompterPrefs.size + 'px');
+    document.getElementById('prompterSpeed').textContent = prompterPrefs.speed;
+    document.getElementById('prompterSize').textContent = prompterPrefs.size;
+    prompter.classList.toggle('mirror', !!prompterPrefs.mirror);
+    document.getElementById('prompterMirror').setAttribute('aria-pressed', String(!!prompterPrefs.mirror));
+  }
+  function setPrompterPlayIcon() {
+    document.getElementById('prompterPlayIcon').innerHTML = prompterPlaying ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+    document.getElementById('prompterPlay').setAttribute('aria-label', prompterPlaying ? 'Pause' : 'Start');
+  }
+  function prompterTick(t) {
+    if (!prompterPlaying) return;
+    const dt = prompterLast ? Math.min(0.1, (t - prompterLast) / 1000) : 0;
+    prompterLast = t;
+    // Speed 1–10: about 12 to 120 pixels a second, scaled with the text size.
+    prompterCarry += prompterPrefs.speed * 12 * (prompterPrefs.size / 40) * dt;
+    const step = Math.floor(prompterCarry);
+    if (step) { prompterScroll.scrollTop += step; prompterCarry -= step; }
+    if (prompterScroll.scrollTop + prompterScroll.clientHeight >= prompterScroll.scrollHeight - 2) { pausePrompter(); return; }
+    prompterRaf = requestAnimationFrame(prompterTick);
+  }
+  async function keepScreenOn(on) {
+    try {
+      if (on && 'wakeLock' in navigator && !prompterWake) prompterWake = await navigator.wakeLock.request('screen');
+      if (!on && prompterWake) { await prompterWake.release(); prompterWake = null; }
+    } catch (e) { prompterWake = null; }
+  }
+  function startPrompter() {
+    if (prompterPlaying || prompterCountTimer) return;
+    const count = document.getElementById('prompterCount');
+    let n = 3; count.textContent = n; count.hidden = false;
+    prompterCountTimer = setInterval(() => {
+      n--;
+      if (n > 0) { count.textContent = n; return; }
+      clearInterval(prompterCountTimer); prompterCountTimer = null; count.hidden = true;
+      prompterPlaying = true; prompterLast = 0; prompterCarry = 0; setPrompterPlayIcon(); keepScreenOn(true);
+      prompterRaf = requestAnimationFrame(prompterTick);
+    }, 700);
+  }
+  function pausePrompter() {
+    if (prompterCountTimer) { clearInterval(prompterCountTimer); prompterCountTimer = null; document.getElementById('prompterCount').hidden = true; }
+    prompterPlaying = false; cancelAnimationFrame(prompterRaf); setPrompterPlayIcon(); keepScreenOn(false);
+  }
+  function togglePrompter() { if (prompterPlaying || prompterCountTimer) pausePrompter(); else startPrompter(); }
+  function openPrompter(p, html) {
+    const paras = scriptParagraphs(html != null ? html : p && p.script);
+    if (!paras.length) { showToast('Write your script first, then open the teleprompter.'); return; }
+    prompterText.innerHTML = paras.map(t => '<p>' + escapeHtml(t) + '</p>').join('');
+    document.getElementById('prompterTitle').textContent = p ? scriptDisplayName(p) : 'Teleprompter';
+    renderPrompterPrefs(); setPrompterPlayIcon();
+    prompter.hidden = false; prompterScroll.scrollTop = 0;
+    document.getElementById('prompterPlay').focus();
+  }
+  function closePrompter() { pausePrompter(); prompter.hidden = true; }
+  document.getElementById('prompterPlay').addEventListener('click', togglePrompter);
+  prompterScroll.addEventListener('click', togglePrompter);
+  document.getElementById('prompterClose').addEventListener('click', closePrompter);
+  document.getElementById('prompterSlower').addEventListener('click', () => { prompterPrefs.speed = Math.max(1, prompterPrefs.speed - 1); renderPrompterPrefs(); savePrompterPrefs(); });
+  document.getElementById('prompterFaster').addEventListener('click', () => { prompterPrefs.speed = Math.min(10, prompterPrefs.speed + 1); renderPrompterPrefs(); savePrompterPrefs(); });
+  document.getElementById('prompterSmaller').addEventListener('click', () => { prompterPrefs.size = Math.max(22, prompterPrefs.size - 4); renderPrompterPrefs(); savePrompterPrefs(); });
+  document.getElementById('prompterBigger').addEventListener('click', () => { prompterPrefs.size = Math.min(96, prompterPrefs.size + 4); renderPrompterPrefs(); savePrompterPrefs(); });
+  document.getElementById('prompterMirror').addEventListener('click', () => { prompterPrefs.mirror = !prompterPrefs.mirror; renderPrompterPrefs(); savePrompterPrefs(); });
+  document.addEventListener('keydown', (e) => {
+    if (prompter.hidden) return;
+    if (e.key === 'Escape') { closePrompter(); e.preventDefault(); }
+    else if (e.key === ' ' || e.code === 'Space') { togglePrompter(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { prompterPrefs.speed = Math.min(10, prompterPrefs.speed + 1); renderPrompterPrefs(); savePrompterPrefs(); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { prompterPrefs.speed = Math.max(1, prompterPrefs.speed - 1); renderPrompterPrefs(); savePrompterPrefs(); e.preventDefault(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !prompter.hidden) pausePrompter(); });
+  document.getElementById('writePrompterBtn').addEventListener('click', () => {
+    const p = findProject(writerProjectId);
+    openPrompter(p, scriptBoxFull.innerHTML);
+  });
+  document.getElementById('scriptPrompterBtn').addEventListener('click', () => openPrompter(findProject(currentProjectId)));
 
   scriptOpenBtn.addEventListener('click', () => {
     const p = findProject(currentProjectId);
@@ -10498,6 +10649,8 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
     const timeLabel = `~${m}:${s} spoken`;
 
     document.getElementById('wordCount').textContent = wordLabel;
+    const promptBtn = document.getElementById('scriptPrompterBtn');
+    if (promptBtn) promptBtn.hidden = !words;
     document.getElementById('timeEstimate').textContent = timeLabel;
     document.getElementById('writeMeta').innerHTML = [wordLabel, timeLabel, `${scriptPageCount} page${scriptPageCount === 1 ? '' : 's'}`]
       .map(t => `<span class="write-pill">${escapeHtml(t)}</span>`).join('');
