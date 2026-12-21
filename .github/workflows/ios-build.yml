@@ -134,7 +134,7 @@ jobs:
           lane :profiles do
             api = app_store_connect_api_key(key_id: ENV['APPLE_API_KEY_ID'], issuer_id: ENV['APPLE_API_ISSUER'], key_content: ENV['APPLE_API_KEY_P8'])
             [[ENV['BUNDLE_ID'], 'app'], [ENV['WIDGET_ID'], 'widget']].each do |id, name|
-              get_provisioning_profile(api_key: api, app_identifier: id, team_id: ENV['TEAM_ID'], filename: name + '.mobileprovision', output_path: ENV['RUNNER_TEMP'])
+              get_provisioning_profile(api_key: api, app_identifier: id, team_id: ENV['TEAM_ID'], readonly: true, filename: name + '.mobileprovision', output_path: ENV['RUNNER_TEMP'])
             end
           end
           RUBY
