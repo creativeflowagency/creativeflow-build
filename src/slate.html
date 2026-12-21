@@ -5464,6 +5464,13 @@
   html.cf-v3 #screen-account .account-level-xp { font-size: 12.5px; color: var(--v3-muted); }
   html.cf-v3 #screen-account .account-level-track { height: 6px; margin-top: 10px; background: var(--v3-track); }
   html.cf-v3 #screen-account .account-level-bar { background: linear-gradient(90deg, #7C5CFF, #B9A6FF); }
+  .acct-goals-card { margin-bottom: 12px; padding: 16px; background: var(--v3-card, var(--surface-2)); border: 1px solid var(--v3-line, var(--border)); border-radius: var(--v3-radius, 10px); }
+  .acct-goals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .acct-goals-title { font-weight: 700; font-size: 15px; }
+  .acct-goals-hint { font-size: 12px; color: var(--text-muted, #A49DB4); }
+  .acct-goal-input { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 11px 12px; font: inherit; font-size: 15px; color: inherit; background: var(--surface-1, rgba(255,255,255,0.04)); border: 1px solid var(--v3-line, var(--border)); border-radius: 10px; outline: none; }
+  .acct-goal-input:focus { border-color: var(--accent, #8358FF); }
+  .acct-goals-card.flash { box-shadow: 0 0 0 2px var(--accent, #8358FF); transition: box-shadow .3s; }
   html.cf-v3 .acct-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--v3-line); text-align: center; }
   html.cf-v3 .acct-stats b { display: block; font-size: 17.5px; font-weight: 800; letter-spacing: -0.02em; color: var(--v3-text); }
   html.cf-v3 .acct-stats span { display: block; margin-top: 1px; font-size: 12px; color: var(--v3-muted); }
@@ -6409,6 +6416,16 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
       <div class="acct-stats" id="accountStats"></div>
     </div>
 
+    <div class="acct-goals-card" id="accountGoalsCard">
+      <div class="acct-goals-head">
+        <span class="acct-goals-title">My channel goals</span>
+        <span class="acct-goals-hint">Shown on your goal widget</span>
+      </div>
+      <input type="text" class="acct-goal-input" data-goal="0" maxlength="80" autocomplete="off" placeholder="e.g. Reach 1,000 subscribers by June">
+      <input type="text" class="acct-goal-input" data-goal="1" maxlength="80" autocomplete="off" placeholder="e.g. Upload every Friday">
+      <input type="text" class="acct-goal-input" data-goal="2" maxlength="80" autocomplete="off" placeholder="e.g. Get one video to 10k views">
+    </div>
+
     <div class="plan-card" id="accountPlanCard">
       <div class="plan-card-row">
         <span class="plan-card-name" id="accountPlanName">Basic</span>
@@ -7247,6 +7264,7 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
       uploadFrequency: '',
       mainPlatform: '',
       goals: [],
+      channelGoals: [],          // the creator's own channel goals (up to 3), shown on the goal widget
       profilePicture: null,
       aiResponseStyle: 'balanced',
       xp: 0,
@@ -7497,8 +7515,30 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
     renderAccountTopbarIcon();
   }
 
+  function channelGoals() {
+    const g = state.profile && Array.isArray(state.profile.channelGoals) ? state.profile.channelGoals : [];
+    return g.map(x => String(x || '').trim()).filter(Boolean).slice(0, 3);
+  }
+  function renderChannelGoals() {
+    const g = state.profile && Array.isArray(state.profile.channelGoals) ? state.profile.channelGoals : [];
+    document.querySelectorAll('.acct-goal-input').forEach(inp => {
+      if (document.activeElement !== inp) inp.value = g[+inp.dataset.goal] || '';
+    });
+  }
+  let channelGoalsTimer = null;
+  document.querySelectorAll('.acct-goal-input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      if (!Array.isArray(state.profile.channelGoals)) state.profile.channelGoals = [];
+      state.profile.channelGoals[+inp.dataset.goal] = inp.value.slice(0, 80);
+      clearTimeout(channelGoalsTimer);
+      channelGoalsTimer = setTimeout(() => save(), 500);
+    });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+  });
+
   function renderLevelBadge() {
     renderHomeHeader();
+    renderChannelGoals();
     const badge = document.getElementById('accountLevelText');
     if (!badge) return;
     const xp = state.profile.xp || 0;
@@ -10548,7 +10588,8 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
       day: todayKey(),
       streak: dailyTaskStreak(),
       video: p ? { id: p.id, name: scriptDisplayName(p), upload: p.scheduledDate || null, stages: st.list.map(x => x.label), now: st.now } : null,
-      tasks: ct ? { total: items.length, done: items.filter(x => x.done).length, items } : null
+      tasks: ct ? { total: items.length, done: items.filter(x => x.done).length, items } : null,
+      goals: channelGoals()
     };
   }
   async function updateWidget() {
@@ -10567,6 +10608,17 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
     const [kind, id] = path.split('/');
     if (kind === 'project' && id && findProject(id)) { continueProject(findProject(id)); return; }
     if (kind === 'tasks') { switchScreen('dailyquests'); return; }
+    if (kind === 'goals') {
+      switchScreen('account');
+      setTimeout(() => {
+        const card = document.getElementById('accountGoalsCard');
+        if (!card) return;
+        card.scrollIntoView({ block: 'center' });
+        card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1200);
+        if (!channelGoals().length) { const first = card.querySelector('.acct-goal-input'); if (first) first.focus(); }
+      }, 300);
+      return;
+    }
     if (kind === 'plan' && typeof openPlanner === 'function') { openPlanner(); return; }
     switchScreen('home');
   }

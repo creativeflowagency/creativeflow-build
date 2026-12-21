@@ -18,7 +18,7 @@ private let flameColor = Color(red: 1, green: 0x8A / 255, blue: 0x3D / 255)
 struct WVideo: Codable { let id: String; let name: String; let upload: String?; let stages: [String]; let now: Int }
 struct WItem: Codable { let text: String; let done: Bool }
 struct WTasks: Codable { let total: Int; let done: Int; let items: [WItem] }
-struct WData: Codable { let day: String; let streak: Int; let video: WVideo?; let tasks: WTasks? }
+struct WData: Codable { let day: String; let streak: Int; let video: WVideo?; let tasks: WTasks?; let goals: [String]? }
 
 // Days as "YYYY-MM-DD" in the phone's own time zone, the same as the app's.
 private func dayKey(_ date: Date) -> String {
@@ -78,7 +78,8 @@ struct CFProvider: TimelineProvider {
     }
     static let sample = WData(day: dayKey(Date()), streak: 12,
         video: WVideo(id: "", name: "My Morning Routine", upload: dayKey(Date().addingTimeInterval(3 * 86400)), stages: ["Idea", "Script", "Thumbnail", "Publish"], now: 1),
-        tasks: WTasks(total: 3, done: 1, items: [WItem(text: "Edit punch-ins", done: true), WItem(text: "Film a hook", done: false), WItem(text: "Photo for thumbnail", done: false)]))
+        tasks: WTasks(total: 3, done: 1, items: [WItem(text: "Edit punch-ins", done: true), WItem(text: "Film a hook", done: false), WItem(text: "Photo for thumbnail", done: false)]),
+        goals: ["Reach 1,000 subscribers by June", "Upload every Friday", "Get one video to 10k views"])
 }
 
 // MARK: - Parts
@@ -286,7 +287,113 @@ struct CreativeFlowWidget: Widget {
     }
 }
 
+// MARK: - Goal widget: the creator's own channel goals, as a daily reminder of what they're working towards.
+
+struct GoalWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: CFEntry
+
+    var goals: [String] { (entry.data?.goals ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    var goalsURL: URL { URL(string: scheme + "goals")! }
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryRectangular: rectangular
+            case .accessoryInline: Text(goals.first.map { "🎯 " + $0 } ?? "🎯 Set your channel goal")
+            case .systemMedium: medium
+            default: small
+            }
+        }
+        .widgetURL(goalsURL)
+    }
+
+    var label: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "target").font(.system(size: 13, weight: .semibold))
+            Text(goals.count > 1 && family == .systemMedium ? "MY CHANNEL GOALS" : "MY GOAL").font(.system(size: 11, weight: .bold)).tracking(0.6)
+        }
+        .foregroundStyle(violet)
+        .accessibilityHidden(true)
+    }
+
+    var empty: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Set your channel goal").font(.system(size: 15, weight: .bold)).foregroundStyle(ink).lineLimit(2)
+            Text("Tap to write it in CreativeFlow").font(.system(size: 13)).foregroundStyle(soft).lineLimit(2)
+        }
+    }
+
+    var small: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            label
+            Spacer(minLength: 6)
+            if let g = goals.first {
+                Text(g).font(.system(size: 17, weight: .bold)).foregroundStyle(ink)
+                    .lineLimit(4).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel("My goal: " + g)
+            } else { empty }
+            Spacer(minLength: 6)
+            Flame(days: entry.streak, size: 13)
+        }
+    }
+
+    var medium: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                label
+                Spacer(minLength: 8)
+                Flame(days: entry.streak, size: 13)
+            }
+            Spacer(minLength: 8)
+            if goals.isEmpty {
+                empty
+            } else if goals.count == 1 {
+                Text(goals[0]).font(.system(size: 20, weight: .bold)).foregroundStyle(ink)
+                    .lineLimit(3).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(goals.prefix(3).enumerated()), id: \.offset) { i, g in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(i + 1)").font(.system(size: 12, weight: .bold)).foregroundStyle(ground)
+                                .frame(width: 18, height: 18).background(Circle().fill(violet))
+                            Text(g).font(.system(size: 15, weight: i == 0 ? .bold : .semibold)).foregroundStyle(ink)
+                                .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    var rectangular: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("🎯 My goal").font(.system(size: 15, weight: .semibold)).lineLimit(1)
+            Text(goals.first ?? "Tap to set your channel goal").font(.system(size: 15)).lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct CreativeFlowGoalWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "CreativeFlowGoalWidget", provider: CFProvider()) { entry in
+            GoalWidgetView(entry: entry)
+                .containerBackground(for: .widget) { ground }
+                .environment(\.colorScheme, .dark)
+        }
+        .configurationDisplayName("Channel goal")
+        .description("Keep your channel goals in sight every day.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+    }
+}
+
 @main
 struct CreativeFlowWidgets: WidgetBundle {
-    var body: some Widget { CreativeFlowWidget() }
+    var body: some Widget {
+        CreativeFlowWidget()
+        CreativeFlowGoalWidget()
+    }
 }
