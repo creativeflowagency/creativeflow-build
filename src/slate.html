@@ -87,6 +87,9 @@
       fitVisible();
       vv.addEventListener('resize', fitVisible);
       vv.addEventListener('scroll', fitVisible);
+      window.addEventListener('resize', fitVisible);
+      document.addEventListener('focusout', () => setTimeout(fitVisible, 350));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(fitVisible, 100); });
       // Chat-style screens (project ideas, Adonis) are fixed boxes that fit above the keyboard.
       // When a text box gets focus, iPhone scrolls the box itself to show it, which pushed the
       // header and list out of view and left a blank screen. Keep them scrolled to the top while
@@ -3328,8 +3331,9 @@
   .sheet-backdrop.active { display: flex; }
   /* iPhone app: pop-up boxes sit in the visible part of the screen (above the keyboard) and
      scroll inside themselves, so they don't jump around while typing. */
-  html.ios-app .sheet-backdrop { inset: auto 0 auto 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%);
+  html.ios-app .sheet-backdrop { inset: 0;
     padding: calc(12px + var(--safe-top, 0px)) 16px 12px; }
+  html.ios-app.kb-open .sheet-backdrop { inset: auto 0 auto 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); }
   /* They always sit at the bottom, so they don't jump from the middle when the keyboard opens. */
   html.ios-app .sheet-backdrop { align-items: flex-end; padding-bottom: calc(12px + var(--safe-bottom, 0px)); }
   html.ios-app.kb-open .sheet-backdrop { padding-top: calc(8px + var(--safe-top, 0px)); padding-bottom: 8px; }
@@ -4668,8 +4672,8 @@
   html.ios-app .sheet-backdrop.active .sheet { animation-name: cfFadeIn; }
   /* Setup and the planner fill the part of the screen above the keyboard, so the card stays in
      view instead of sliding behind the keyboard or under the clock. */
-  html.ios-app :is(#screen-onboarding, #screen-planner).active { position: fixed; left: 0; right: 0; bottom: auto; top: var(--vv-top, 0px); height: var(--vv-h, 100%); z-index: 60; }
-  html.ios-app.kb-open :is(#screen-onboarding, #screen-planner).active { padding-top: calc(8px + var(--safe-top, 0px)); padding-bottom: 8px; }
+  html.ios-app :is(#screen-onboarding, #screen-planner).active { position: fixed; inset: 0; z-index: 60; }
+  html.ios-app.kb-open :is(#screen-onboarding, #screen-planner).active { bottom: auto; top: var(--vv-top, 0px); height: var(--vv-h, 100%); padding-top: calc(8px + var(--safe-top, 0px)); padding-bottom: 8px; }
   html.ios-app :is(#screen-onboarding, #screen-planner) .ob-card { max-height: 100%; }
   /* The iPhone keyboard is see-through: paint solid background below these screens so the
      page behind them doesn't show through the keyboard while typing. */
@@ -7369,6 +7373,7 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
     }
     if (syncUserId && !syncApplying) scheduleSync();
     if (typeof scheduleRemindersSoon === 'function') scheduleRemindersSoon();
+    if (typeof updateWidgetSoon === 'function') updateWidgetSoon();
     if (state.profile && (state.profile.avatarSmallKey || '') !== (state.profile.profilePicture ? state.profile.profilePicture.length + ':' + state.profile.profilePicture.slice(-40) : '')) setTimeout(ensureSmallAvatar, 0);
   }
 
@@ -10519,6 +10524,62 @@ el.addEventListener('animationend',function(e){if(e.target===el)done();});setTim
     document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRemindersSoon(); });
     scheduleRemindersSoon();
   })();
+
+  // ---------- Home Screen widget (iPhone app) ----------
+  // The widget (a native WidgetKit extension) reads a small summary that the app keeps in the
+  // shared App Group: the next video and its stage, today's daily tasks, and the streak. It is sent
+  // a moment after each save, and only when it changed.
+  let widgetTimer = null, lastWidgetJson = '';
+  function widgetApi() {
+    return document.documentElement.classList.contains('ios-app') && window.Capacitor && window.Capacitor.Plugins
+      ? window.Capacitor.Plugins.CFWidget || null : null;
+  }
+  function updateWidgetSoon() {
+    if (!widgetApi()) return;
+    clearTimeout(widgetTimer);
+    widgetTimer = setTimeout(updateWidget, 1200);
+  }
+  function widgetSummary() {
+    const p = nextUpProject();
+    const st = p ? projectStages(p) : null;
+    const ct = state.profile && state.profile.onboarded ? getTodaysTasks() : null;
+    const items = ct ? ct.ids.map(id => { const t = findDailyTask(id); return t ? { text: t.text, done: ct.done.includes(id) } : null; }).filter(Boolean) : [];
+    return {
+      day: todayKey(),
+      streak: dailyTaskStreak(),
+      video: p ? { id: p.id, name: scriptDisplayName(p), upload: p.scheduledDate || null, stages: st.list.map(x => x.label), now: st.now } : null,
+      tasks: ct ? { total: items.length, done: items.filter(x => x.done).length, items } : null
+    };
+  }
+  async function updateWidget() {
+    const api = widgetApi();
+    if (!api) return;
+    try {
+      const json = JSON.stringify(widgetSummary());
+      if (json === lastWidgetJson) return;
+      await api.setData({ json });
+      lastWidgetJson = json;
+    } catch (e) { console.error('CreativeFlow: updating the widget failed', e); }
+  }
+  // A tap on the widget opens the app on that video, the planner or Daily Tasks.
+  function openFromWidget(url) {
+    const path = String(url).split('://widget/')[1] || '';
+    const [kind, id] = path.split('/');
+    if (kind === 'project' && id && findProject(id)) { continueProject(findProject(id)); return; }
+    if (kind === 'tasks') { switchScreen('dailyquests'); return; }
+    if (kind === 'plan' && typeof openPlanner === 'function') { openPlanner(); return; }
+    switchScreen('home');
+  }
+  if (widgetApi()) {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) updateWidget(); });
+    setTimeout(updateWidget, 2500);
+    // Opened from the widget while the app was closed: the link arrives as the launch address.
+    try {
+      window.Capacitor.Plugins.App.getLaunchUrl().then(r => {
+        if (r && r.url && String(r.url).includes('://widget/')) setTimeout(() => openFromWidget(r.url), 1500);
+      }).catch(() => {});
+    } catch (e) {}
+  }
 
   // ---------- "Add to Reminders": puts a video into Apple's Reminders app (iPhone app) ----------
   // The reminder goes in a "CreativeFlow" list, due on the video's scheduled date (at the reminder
@@ -15150,6 +15211,10 @@ Give concise, specific, practical feedback grounded in the material above when a
   if (desktopAppBridge() && desktopAppBridge().onOAuthCallback) desktopAppBridge().onOAuthCallback(nativeSsoCallback);
   if (IS_IOS_APP && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
     window.Capacitor.Plugins.App.addListener('appUrlOpen', ({ url }) => {
+      if (String(url).startsWith('com.creativeminds.creativeflow://widget/')) {
+        setTimeout(() => openFromWidget(url), 300);
+        return;
+      }
       if (String(url).startsWith('com.creativeminds.creativeflow://')) {
         try { window.Capacitor.Plugins.Browser.close(); } catch (e) {}
         nativeSsoCallback(url);

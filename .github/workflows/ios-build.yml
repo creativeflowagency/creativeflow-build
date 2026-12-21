@@ -5,7 +5,7 @@
 # Secrets (repo Settings → Secrets and variables → Actions):
 #   IOS_CERT_P12_BASE64  Apple Distribution certificate + key (.p12), base64
 #   IOS_CERT_PASSWORD    password of that .p12
-#   IOS_PROFILE_BASE64   App Store provisioning profile (.mobileprovision), base64
+#   (provisioning profiles for the app and its widget are fetched with the API key below)
 #   APPLE_API_KEY_P8 / APPLE_API_KEY_ID / APPLE_API_ISSUER   App Store Connect API key (uploads)
 name: iOS build
 
@@ -16,6 +16,10 @@ on:
         description: Upload to TestFlight
         type: boolean
         default: true
+      compile_only:
+        description: Only check that it compiles (no signing, no upload)
+        type: boolean
+        default: false
 
 jobs:
   ios:
@@ -24,6 +28,7 @@ jobs:
     timeout-minutes: 40
     env:
       BUNDLE_ID: com.creativeminds.creativeflow
+      WIDGET_ID: com.creativeminds.creativeflow.widget
       TEAM_ID: U4AML6MF2Q
     steps:
       - uses: actions/checkout@v5
@@ -84,11 +89,24 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $BUNDLE_ID" "$PL"
           echo "Version $VERSION ($((${{ github.run_number }} + 100)))"
 
-      - name: Install the signing certificate and profile
+      - name: Add the Home Screen widget
+        run: |
+          set -e
+          ruby -e "require 'xcodeproj'" 2>/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios-extra/add-widget.rb "$WIDGET_ID" "$(node -p "require('./package.json').version")" "$((${{ github.run_number }} + 100))"
+
+      - name: Check that it compiles (no signing)
+        if: ${{ inputs.compile_only }}
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: .*CreativeFlow|BUILD (SUCCEEDED|FAILED)|\*\* " | tail -60
+
+      - name: Install the signing certificate
+        if: ${{ !inputs.compile_only }}
         env:
           IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
           IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
-          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
         run: |
           set -e
           KC="$RUNNER_TEMP/signing.keychain-db"; KCPW=$(uuidgen)
@@ -99,23 +117,54 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
           security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" "$KC" >/dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          printf '%s' "$IOS_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
-          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/profile.plist")
-          NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/profile.plist")
-          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
-          echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
-          echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
 
-      - name: Use manual signing for the app target
+      # The app and the widget each need an App Store profile that includes the App Group.
+      # fastlane gets them with the App Store Connect API key, and makes new ones when the old ones
+      # are out of date (for example right after the App Group was added to the app's identifier).
+      - name: Get the provisioning profiles
+        if: ${{ !inputs.compile_only }}
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/fl/fastlane"
+          cat > "$RUNNER_TEMP/fl/fastlane/Fastfile" <<'RUBY'
+          lane :profiles do
+            api = app_store_connect_api_key(key_id: ENV['APPLE_API_KEY_ID'], issuer_id: ENV['APPLE_API_ISSUER'], key_content: ENV['APPLE_API_KEY_P8'])
+            [[ENV['BUNDLE_ID'], 'app'], [ENV['WIDGET_ID'], 'widget']].each do |id, name|
+              get_provisioning_profile(api_key: api, app_identifier: id, team_id: ENV['TEAM_ID'], filename: name + '.mobileprovision', output_path: ENV['RUNNER_TEMP'])
+            end
+          end
+          RUBY
+          (cd "$RUNNER_TEMP/fl" && fastlane profiles)
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          for name in app widget; do
+            security cms -D -i "$RUNNER_TEMP/$name.mobileprovision" > "$RUNNER_TEMP/$name.plist"
+            UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/$name.plist")
+            NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/$name.plist")
+            /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.security.application-groups" "$RUNNER_TEMP/$name.plist" || { echo "::error::The $name profile has no App Group. Add the App Group to its identifier in the Apple Developer account."; exit 1; }
+            cp "$RUNNER_TEMP/$name.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+            U=$(echo $name | tr a-z A-Z)
+            echo "${U}_PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
+            echo "${U}_PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
+          done
+
+      - name: Use manual signing for the app and the widget
+        if: ${{ !inputs.compile_only }}
         run: |
           fastlane run update_code_signing_settings \
             path:ios/App/App.xcodeproj targets:App use_automatic_signing:false \
             team_id:"$TEAM_ID" code_sign_identity:"Apple Distribution" \
-            profile_name:"$PROFILE_NAME" profile_uuid:"$PROFILE_UUID" bundle_identifier:"$BUNDLE_ID"
+            profile_name:"$APP_PROFILE_NAME" profile_uuid:"$APP_PROFILE_UUID" bundle_identifier:"$BUNDLE_ID"
+          fastlane run update_code_signing_settings \
+            path:ios/App/App.xcodeproj targets:CreativeFlowWidget use_automatic_signing:false \
+            team_id:"$TEAM_ID" code_sign_identity:"Apple Distribution" \
+            profile_name:"$WIDGET_PROFILE_NAME" profile_uuid:"$WIDGET_PROFILE_UUID" bundle_identifier:"$WIDGET_ID"
 
       - name: Build and export the .ipa
+        if: ${{ !inputs.compile_only }}
         run: |
           set -e
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
@@ -128,7 +177,7 @@ jobs:
             <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>$BUNDLE_ID</key><string>$PROFILE_UUID</string></dict>
+            <key>provisioningProfiles</key><dict><key>$BUNDLE_ID</key><string>$APP_PROFILE_UUID</string><key>$WIDGET_ID</key><string>$WIDGET_PROFILE_UUID</string></dict>
             <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF
@@ -137,7 +186,7 @@ jobs:
           ls -la "$RUNNER_TEMP/export"
 
       - name: Upload to TestFlight
-        if: ${{ inputs.upload }}
+        if: ${{ inputs.upload && !inputs.compile_only }}
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
@@ -151,6 +200,7 @@ jobs:
           if grep -q "ERROR" "$RUNNER_TEMP/upload.log"; then echo "::error::The upload to App Store Connect failed (see above)."; exit 1; fi
 
       - uses: actions/upload-artifact@v5
+        if: ${{ !inputs.compile_only }}
         with:
           name: ios
           path: ${{ runner.temp }}/export/*.ipa
