@@ -144,7 +144,7 @@ jobs:
             security cms -D -i "$RUNNER_TEMP/$name.mobileprovision" > "$RUNNER_TEMP/$name.plist"
             UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/$name.plist")
             NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/$name.plist")
-            /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.security.application-groups" "$RUNNER_TEMP/$name.plist" || { echo "::error::The $name profile has no App Group. Add the App Group to its identifier in the Apple Developer account."; exit 1; }
+            /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.security.application-groups" "$RUNNER_TEMP/$name.plist" | grep -q "group.com.creativeminds.creativeflow" || { echo "::error::The $name profile has no App Group. Add the App Group to its identifier in the Apple Developer account."; exit 1; }
             cp "$RUNNER_TEMP/$name.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
             U=$(echo $name | tr a-z A-Z)
             echo "${U}_PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
